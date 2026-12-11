@@ -62,11 +62,15 @@ Main risks: exposed HTTP surface, weak/optional auth, plaintext transport for re
 
 **Goal:** treat upstream GoAccess payload as untrusted input.
 
-- [ ] Cap emitted rows per panel (defensive limit, even if GoAccess already top-N).
-- [ ] Cap label value lengths (`endpoint`, `referrer`, `host`, `method`, `protocol`, etc.).
-- [ ] Normalize/drop pathological label values and count drops.
-- [ ] Add limits/guards for oversized/unexpected payload structures.
-- [ ] Consider max series emitted per scrape and graceful degradation.
+- [x] Cap emitted rows per panel (defensive limit, even if GoAccess already top-N).
+- [x] Cap label value lengths (`endpoint`, `referrer`, `host`, `method`, `protocol`, etc.).
+- [x] Normalize/drop pathological label values and count drops.
+- [x] Add limits/guards for oversized/unexpected payload structures (configurable limits + truncation).
+- [x] Add max series emitted per scrape and graceful degradation.
+
+**Notes / follow-ups:**
+- Label truncation appends a short hash to reduce collisions when many values share long prefixes.
+- Collector exposes internal stats (`EmittedSeries/DroppedRows/DroppedSeries`) for future self-metrics (Phase 5).
 
 ---
 

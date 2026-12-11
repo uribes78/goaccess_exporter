@@ -22,6 +22,7 @@ type Config struct {
 	HTTP      HTTPConfig      `yaml:"http"`
 	Reconnect ReconnectConfig `yaml:"reconnect"`
 	Auth      AuthConfig      `yaml:"auth"`
+	Limits    LimitsConfig    `yaml:"limits"`
 	// APIKey is a legacy top-level field kept for backward compatibility.
 	// Prefer auth.api_key / auth.api_key_env / auth.api_key_file.
 	APIKey string `yaml:"api_key,omitempty"`
@@ -56,6 +57,14 @@ type ReconnectConfig struct {
 	Max     time.Duration `yaml:"max"`
 }
 
+// LimitsConfig bounds exported metric cardinality/size from upstream payloads.
+type LimitsConfig struct {
+	MaxRowsPerPanel  int `yaml:"max_rows_per_panel"`
+	MaxItemsPerGroup int `yaml:"max_items_per_group"`
+	MaxLabelValueLen int `yaml:"max_label_value_len"`
+	MaxTotalSeries   int `yaml:"max_total_series"`
+}
+
 // Default returns the configuration used when no config file is provided.
 func Default() Config {
 	return Config{
@@ -64,6 +73,12 @@ func Default() Config {
 		// specific interface (e.g. 0.0.0.0:9105) and configure auth/TLS.
 		HTTP:      HTTPConfig{Listen: "127.0.0.1:9105"},
 		Reconnect: ReconnectConfig{Initial: time.Second, Max: 30 * time.Second},
+		Limits: LimitsConfig{
+			MaxRowsPerPanel:  100,
+			MaxItemsPerGroup: 100,
+			MaxLabelValueLen: 256,
+			MaxTotalSeries:   5000,
+		},
 	}
 }
 
@@ -114,6 +129,18 @@ func validate(cfg *Config) error {
 	}
 	if cfg.Reconnect.Max <= 0 {
 		cfg.Reconnect.Max = 30 * time.Second
+	}
+	if cfg.Limits.MaxRowsPerPanel <= 0 {
+		cfg.Limits.MaxRowsPerPanel = 100
+	}
+	if cfg.Limits.MaxItemsPerGroup <= 0 {
+		cfg.Limits.MaxItemsPerGroup = 100
+	}
+	if cfg.Limits.MaxLabelValueLen <= 0 {
+		cfg.Limits.MaxLabelValueLen = 256
+	}
+	if cfg.Limits.MaxTotalSeries <= 0 {
+		cfg.Limits.MaxTotalSeries = 5000
 	}
 	if strings.TrimSpace(cfg.APIKey) != "" && strings.TrimSpace(cfg.Auth.APIKey) != "" && strings.TrimSpace(cfg.APIKey) != strings.TrimSpace(cfg.Auth.APIKey) {
 		return fmt.Errorf("api_key and auth.api_key are both set with different values")
