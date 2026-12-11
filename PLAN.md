@@ -1,0 +1,103 @@
+# Security Improvement Plan
+
+This document tracks security hardening work for `goaccess_exporter` (GoAccess WebSocket -> Prometheus exporter).
+
+## Status legend
+
+- `[ ]` pending
+- `[~]` in progress
+- `[x]` done
+- `[!]` blocked / needs decision
+
+## Context / threat model
+
+The exporter is an internal observability service:
+- Outbound: connects to a GoAccess WebSocket (`ws://`/`wss://`) and reads JSON snapshots.
+- Inbound: exposes HTTP endpoints (`/metrics`, `/health`, `/ready`) for Prometheus/orchestrators.
+- No end-user UI, sessions, cookies, or database.
+
+Main risks: exposed HTTP surface, weak/optional auth, plaintext transport for remote deployments, unbounded metric-label cardinality from upstream payloads, dependency/supply-chain hygiene.
+
+---
+
+## Phase 1 - HTTP hardening & input validation (start here)
+
+**Goal:** reduce immediate exposure and DoS/auth weaknesses with low-risk code changes.
+
+- [x] Add HTTP server timeouts and limits (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`, `MaxHeaderBytes`).
+- [x] Harden `/metrics` API-key auth:
+  - [x] constant-time key comparison
+  - [x] support `X-API-Key` and `Authorization: Bearer <token>`
+  - [x] keep `api_key` query param for backward compatibility, but log deprecation warning when used
+- [x] Validate `websocket.url` scheme/host (`ws` or `wss`, host required).
+- [x] Add HTTP endpoint tests (health/ready/auth behavior).
+- [x] Add config validation test for invalid WebSocket scheme.
+- [x] Update README security notes (prefer header auth, avoid query-param secrets, bind/firewall guidance).
+- [x] Run `go test ./...`.
+
+**Notes / follow-ups:**
+- Query-param API key remains supported for compatibility; remove in a future major/configurable phase.
+- Default listen remains `:9105` for compatibility; Phase 2 evaluates safer default.
+
+---
+
+## Phase 2 - Secure defaults & secret handling
+
+**Goal:** make secure deployment the default.
+
+- [ ] Evaluate changing default listen from `:9105` to `127.0.0.1:9105` (document migration impact).
+- [ ] Warn or fail when listening on non-loopback address without API key/auth protection (configurable).
+- [ ] Add optional API key source from environment variable/file (avoid plaintext YAML secrets).
+- [ ] Add Unix config-file permission check/warning (e.g. warn if group/world-readable when API key is set).
+- [ ] Document TLS/reverse-proxy patterns (mTLS/basic auth) for remote Prometheus scraping.
+- [ ] Document `wss://` usage for non-local GoAccess endpoints.
+
+---
+
+## Phase 3 - Payload/cardinality & DoS protections
+
+**Goal:** treat upstream GoAccess payload as untrusted input.
+
+- [ ] Cap emitted rows per panel (defensive limit, even if GoAccess already top-N).
+- [ ] Cap label value lengths (`endpoint`, `referrer`, `host`, `method`, `protocol`, etc.).
+- [ ] Normalize/drop pathological label values and count drops.
+- [ ] Add limits/guards for oversized/unexpected payload structures.
+- [ ] Consider max series emitted per scrape and graceful degradation.
+
+---
+
+## Phase 4 - Dependencies & supply chain
+
+**Goal:** keep build/runtime dependencies current and verifiable.
+
+- [ ] Run `go mod tidy` and keep module metadata clean.
+- [ ] Run `govulncheck ./...` (add to CI).
+- [ ] Migrate `nhooyr.io/websocket` (archived) to `github.com/coder/websocket`.
+- [ ] Confirm `go` directive/toolchain is a supported released version and align CI.
+- [ ] Remove committed `bin/goaccess-exporter-linux-amd64` artifact from git; publish release artifacts with checksums/signatures.
+- [ ] Add dependency update automation (Dependabot/Renovate).
+
+---
+
+## Phase 5 - Observability, tests, and operations
+
+**Goal:** make security-relevant failures visible and test-covered.
+
+- [ ] Add exporter self-metrics:
+  - [ ] websocket connect/reconnect/error counters
+  - [ ] payload decode errors
+  - [ ] unauthorized `/metrics` requests
+  - [ ] last payload size/timestamp/series count
+- [ ] Add tests for websocket runner reconnect/backoff behavior.
+- [ ] Add tests for cache concurrency/snapshot behavior.
+- [ ] Add deployment security checklist (firewall, bind address, auth/TLS, secret handling, least privilege).
+- [ ] Add CI checks: `go test ./...`, `go vet ./...`, `govulncheck`, static analysis.
+
+---
+
+## Quick wins backlog (not phased yet)
+
+- [ ] Ensure `/health` does not expose unnecessary details in public deployments (or document as internal-only).
+- [ ] Consider separate liveness/readiness semantics for orchestrators.
+- [ ] Add `prometheus` scrape config examples with `authorization` / basic auth / TLS.
+- [ ] Add Makefile/task for common checks (`test`, `vet`, `vulncheck`, `build`).

@@ -7,6 +7,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -60,11 +61,30 @@ func Load(path string) (Config, error) {
 	if err := yaml.Unmarshal(raw, &cfg); err != nil {
 		return cfg, fmt.Errorf("parse config %q: %w", path, err)
 	}
+	if err := validate(&cfg); err != nil {
+		return cfg, err
+	}
+	return cfg, nil
+}
+
+func validate(cfg *Config) error {
 	if cfg.WebSocket.URL == "" {
-		return cfg, fmt.Errorf("websocket.url is required")
+		return fmt.Errorf("websocket.url is required")
+	}
+	u, err := url.Parse(cfg.WebSocket.URL)
+	if err != nil {
+		return fmt.Errorf("websocket.url is invalid: %w", err)
+	}
+	switch u.Scheme {
+	case "ws", "wss":
+	default:
+		return fmt.Errorf("websocket.url must use ws or wss scheme")
+	}
+	if u.Host == "" {
+		return fmt.Errorf("websocket.url must include a host")
 	}
 	if cfg.HTTP.Listen == "" {
-		return cfg, fmt.Errorf("http.listen is required")
+		return fmt.Errorf("http.listen is required")
 	}
 	if cfg.Reconnect.Initial <= 0 {
 		cfg.Reconnect.Initial = time.Second
@@ -72,5 +92,5 @@ func Load(path string) (Config, error) {
 	if cfg.Reconnect.Max <= 0 {
 		cfg.Reconnect.Max = 30 * time.Second
 	}
-	return cfg, nil
+	return nil
 }

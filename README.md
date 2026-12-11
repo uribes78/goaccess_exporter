@@ -211,8 +211,8 @@ api_key: "your-super-secret-api-key-here"
 
 | Campo | Default | Descripción |
 |---|---|---|
-| `websocket.url` | `ws://localhost:7890` | URL del dashboard WebSocket de GoAccess. |
-| `http.listen` | `:9105` | Dirección de escucha del servidor HTTP. |
+| `websocket.url` | `ws://localhost:7890` | URL del dashboard WebSocket de GoAccess. Debe usar esquema `ws://` o `wss://` (prefiere `wss://` fuera de localhost). |
+| `http.listen` | `:9105` | Dirección de escucha del servidor HTTP. Para despliegues locales, considera `127.0.0.1:9105` y/o firewall. |
 | `reconnect.initial` | `1s` | Delay inicial tras una desconexión. |
 | `reconnect.max` | `30s` | Cap del backoff exponencial. |
 | `api_key` | (none) | Clave API para autenticar el endpoint `/metrics`. Si no se especifica, el endpoint es accesible sin autenticación. |
@@ -234,18 +234,22 @@ Para habilitar autenticación con clave API para el endpoint `/metrics`, agrega 
 websocket:
   url: ws://localhost:7890
 http:
-  listen: :9105
+  listen: 127.0.0.1:9105
 reconnect:
   initial: 1s
   max: 30s
-api_key: "your-super-secret-api-key-here"
+api_key: "replace-with-a-random-secret"
 ```
 
 Cuando se habilita, los clientes deben proporcionar la clave API mediante:
-- Encabezado HTTP: `X-API-Key: your-super-secret-api-key-here`
-- Parámetro de consulta: `?api_key=your-super-secret-api-key-here`
+- Encabezado HTTP (recomendado): `X-API-Key: <secret>`
+- Encabezado HTTP: `Authorization: Bearer <secret>`
+- Parámetro de consulta (compatibilidad legada, no recomendado): `?api_key=<secret>`
 
-Si no se configura ninguna clave API, el endpoint `/metrics` permanece accesible para todos los requests.
+Notas de seguridad:
+- Prefiere headers en lugar de query params: las URLs pueden filtrarse en logs, proxies o historiales.
+- Si Prometheus scrapea remotamente, protege el endpoint con red privada/firewall y/o TLS + auth en reverse proxy.
+- Si no se configura `api_key`, `/metrics` queda accesible sin autenticación (útil solo en redes confiables).
 
 ---
 
@@ -356,6 +360,7 @@ Ajustar:
 
 - `targets` → hostname/IP real del servidor con el exporter.
 - Labels `service` y `env` → convención propia. Se agregan a todas las series y son las que usa el dashboard de Grafana para filtrar.
+- Si configuraste `api_key`, usa un reverse proxy con TLS/auth o una configuración de scrape segura (no pongas secretos en URLs de consulta). Para acceso local, limita `http.listen` a loopback.
 
 ### 2. Validar y recargar
 

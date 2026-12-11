@@ -78,3 +78,37 @@ func TestLoadRejectsEmptyRequired(t *testing.T) {
 		t.Error("expected error for empty websocket.url, got nil")
 	}
 }
+
+func TestLoadRejectsInvalidWebSocketURL(t *testing.T) {
+	cases := []string{
+		"websocket:\n  url: \"http://localhost:7890\"\n",
+		"websocket:\n  url: \"ftp://localhost:7890\"\n",
+		"websocket:\n  url: \"ws://\"\n",
+	}
+	for _, body := range cases {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "cfg.yaml")
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := config.Load(p); err == nil {
+			t.Errorf("expected error for invalid websocket config: %q", body)
+		}
+	}
+}
+
+func TestLoadAcceptsSecureWebSocketURL(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "cfg.yaml")
+	body := "websocket:\n  url: \"wss://example.internal:7890/ws\"\n"
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(p)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.WebSocket.URL != "wss://example.internal:7890/ws" {
+		t.Fatalf("unexpected url: %s", cfg.WebSocket.URL)
+	}
+}
