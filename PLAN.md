@@ -95,15 +95,18 @@ Main risks: exposed HTTP surface, weak/optional auth, plaintext transport for re
 
 **Goal:** make security-relevant failures visible and test-covered.
 
-- [ ] Add exporter self-metrics:
-  - [ ] websocket connect/reconnect/error counters
-  - [ ] payload decode errors
-  - [ ] unauthorized `/metrics` requests
-  - [ ] last payload size/timestamp/series count
-- [ ] Add tests for websocket runner reconnect/backoff behavior.
-- [ ] Add tests for cache concurrency/snapshot behavior.
-- [ ] Add deployment security checklist (firewall, bind address, auth/TLS, secret handling, least privilege).
-- [ ] Add CI checks: `go test ./...`, `go vet ./...`, `govulncheck`, static analysis.
+- [x] Add exporter self-metrics:
+  - [x] websocket connect/reconnect/error counters
+  - [x] payload decode errors
+  - [x] unauthorized `/metrics` requests
+  - [x] last payload size/timestamp/series count
+- [x] Add tests for websocket runner reconnect/backoff behavior.
+- [x] Add tests for cache concurrency/snapshot behavior.
+- [x] Add deployment security checklist (firewall, bind address, auth/TLS, secret handling, least privilege).
+- [x] Add CI checks: `go test ./...`, `go vet ./...`, `govulncheck`, static analysis (`staticcheck`).
+
+**Notes / follow-ups:**
+- Self-metrics are exposed as `goaccess_exporter_*` gauges/counters (e.g. WS reconnects, decode errors, unauthorized requests, payload size/timestamp, last scrape emitted/dropped series).
 
 ---
 

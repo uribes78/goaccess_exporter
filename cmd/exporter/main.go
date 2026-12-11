@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
@@ -86,11 +87,14 @@ func main() {
 		MaxLabelValueLen: cfg.Limits.MaxLabelValueLen,
 		MaxTotalSeries:   cfg.Limits.MaxTotalSeries,
 	})
+	exporterMetrics := metrics.NewExporterMetrics()
+	collector.SetExporterMetrics(exporterMetrics)
 
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(collectors.NewGoCollector())
 	registry.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	registry.MustRegister(collector)
+	exporterMetrics.Register(registry)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
@@ -102,20 +106,27 @@ func main() {
 		OnMessage: func(_ context.Context, raw []byte) {
 			var payload parser.Payload
 			if err := json.Unmarshal(raw, &payload); err != nil {
+				exporterMetrics.PayloadDecodeErrorsTotal.Inc()
 				logger.Error("decode payload", "err", err, "bytes", len(raw))
 				return
 			}
 			state.Set(payload)
+			exporterMetrics.LastPayloadBytes.Set(float64(len(raw)))
+			exporterMetrics.LastPayloadTimestamp.Set(float64(time.Now().Unix()))
 			logger.Debug("payload ingested",
 				"bytes", len(raw),
 				"requests", payload.General.TotalRequests,
 				"visitors", payload.General.UniqueVisitors,
 			)
 		},
-		OnState: func(connected bool) { state.SetConnected(connected) },
+		OnState:     func(connected bool) { state.SetConnected(connected) },
+		OnConnect:   func() { exporterMetrics.WSConnectsTotal.Inc() },
+		OnError:     func(error) { exporterMetrics.WSErrorsTotal.Inc() },
+		OnReconnect: func() { exporterMetrics.WSReconnectsTotal.Inc() },
 	}
 
 	server := exphttp.NewServer(cfg.HTTP.Listen, state, registry, logger, apiKey)
+	server.SetExporterMetrics(exporterMetrics)
 
 	done := make(chan struct{})
 	go func() {

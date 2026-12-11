@@ -516,6 +516,35 @@ sum by (hour) (goaccess_hour_hits)
 
 ---
 
+## Exporter self-metrics
+
+Además de las métricas `goaccess_*` (derivadas del payload), el exporter expone métricas operacionales propias:
+
+| Métrica | Descripción |
+|---|---|
+| `goaccess_exporter_ws_connects_total` | Conexiones WebSocket exitosas. |
+| `goaccess_exporter_ws_reconnects_total` | Reintentos de reconexión programados. |
+| `goaccess_exporter_ws_errors_total` | Errores de sesión/dial WebSocket. |
+| `goaccess_exporter_payload_decode_errors_total` | Errores al decodificar payload JSON. |
+| `goaccess_exporter_unauthorized_requests_total` | Requests no autorizadas a endpoints protegidos. |
+| `goaccess_exporter_last_payload_bytes` | Tamaño del último payload decodificado. |
+| `goaccess_exporter_last_payload_timestamp_seconds` | Timestamp Unix del último payload decodificado. |
+| `goaccess_exporter_last_emitted_series` | Series emitidas en el último scrape. |
+| `goaccess_exporter_last_dropped_rows` | Filas descartadas por límites defensivos en el último scrape. |
+| `goaccess_exporter_last_dropped_series_total` | Series no emitidas por `max_total_series` en el último scrape. |
+
+## Security checklist (deployment)
+
+- [ ] Bind local-only cuando sea posible (`http.listen: 127.0.0.1:9105`).
+- [ ] Si Prometheus scrapea remotamente: bind explícito + `auth.api_key_file`/env + firewall/security group.
+- [ ] Prefiere TLS para scrape remoto (reverse proxy con HTTPS/mTLS/basic auth).
+- [ ] No pongas secretos en query params; usa `Authorization` / `X-API-Key`.
+- [ ] Protege permisos de secretos (`0600/0640`) y no uses `auth.api_key` inline en producción.
+- [ ] Usa `wss://` para GoAccess remoto; `ws://` solo en localhost/red confiable.
+- [ ] Mantén límites (`limits.*`) para contener cardinalidad/payloads anómalos.
+- [ ] Ejecuta como usuario sin privilegios (systemd hardening incluido).
+- [ ] Actualiza dependencias y revisa `govulncheck`/CI.
+
 ## Troubleshooting
 
 **El target en Prometheus está DOWN**
