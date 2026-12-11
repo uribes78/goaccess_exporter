@@ -78,12 +78,16 @@ Main risks: exposed HTTP surface, weak/optional auth, plaintext transport for re
 
 **Goal:** keep build/runtime dependencies current and verifiable.
 
-- [ ] Run `go mod tidy` and keep module metadata clean.
-- [ ] Run `govulncheck ./...` (add to CI).
-- [ ] Migrate `nhooyr.io/websocket` (archived) to `github.com/coder/websocket`.
-- [ ] Confirm `go` directive/toolchain is a supported released version and align CI.
-- [ ] Remove committed `bin/goaccess-exporter-linux-amd64` artifact from git; publish release artifacts with checksums/signatures.
-- [ ] Add dependency update automation (Dependabot/Renovate).
+- [x] Run `go mod tidy` and keep module metadata clean.
+- [x] Run `govulncheck ./...` (added to CI).
+- [x] Migrate `nhooyr.io/websocket` (archived) to `github.com/coder/websocket`.
+- [x] Confirm `go` directive/toolchain is a supported released version and align CI (CI uses `go-version-file: go.mod`).
+- [x] Ensure no committed build artifact in git (`bin/` ignored; no tracked binary found). Release checksums/signing remain an operational follow-up.
+- [x] Add dependency update automation (Dependabot for gomod + GitHub Actions).
+
+**Notes / follow-ups:**
+- `govulncheck ./...` reported no vulnerabilities affecting this code.
+- Add release workflow with checksums/signatures/provenance when publishing binaries.
 
 ---
 

@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"nhooyr.io/websocket"
+	"github.com/coder/websocket"
 )
 
 // DefaultReadLimit is the maximum size (in bytes) of a single WebSocket frame.
@@ -15,7 +15,7 @@ import (
 // 16 MiB gives comfortable headroom without allowing unbounded memory growth.
 const DefaultReadLimit = 16 << 20
 
-// Client is a thin wrapper over nhooyr.io/websocket configured for GoAccess.
+// Client is a thin wrapper over github.com/coder/websocket configured for GoAccess.
 type Client struct {
 	URL       string
 	ReadLimit int64
