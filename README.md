@@ -202,20 +202,27 @@ Formato YAML. Si no se pasa `-config`, se usan defaults sensatos.
 websocket:
   url: ws://localhost:7890
 http:
-  listen: :9105
+  listen: 127.0.0.1:9105 # seguro por defecto; para scrape remoto usar IP/0.0.0.0 y auth/TLS
 reconnect:
   initial: 1s
   max: 30s
-api_key: "your-super-secret-api-key-here"
+auth:
+  api_key_file: /etc/goaccess-exporter/api_key # recomendado
+  # api_key_env: GOACCESS_EXPORTER_API_KEY
+  # allow_insecure_no_auth: false
 ```
 
 | Campo | Default | Descripción |
 |---|---|---|
 | `websocket.url` | `ws://localhost:7890` | URL del dashboard WebSocket de GoAccess. Debe usar esquema `ws://` o `wss://` (prefiere `wss://` fuera de localhost). |
-| `http.listen` | `:9105` | Dirección de escucha del servidor HTTP. Para despliegues locales, considera `127.0.0.1:9105` y/o firewall. |
+| `http.listen` | `127.0.0.1:9105` | Dirección de escucha HTTP. Default seguro (loopback). Para scrape remoto usa una IP específica/`0.0.0.0:9105` y habilita auth/TLS. |
 | `reconnect.initial` | `1s` | Delay inicial tras una desconexión. |
 | `reconnect.max` | `30s` | Cap del backoff exponencial. |
-| `api_key` | (none) | Clave API para autenticar el endpoint `/metrics`. Si no se especifica, el endpoint es accesible sin autenticación. |
+| `auth.api_key_file` | (none) | Archivo con la clave API (recomendado). |
+| `auth.api_key_env` | (none) | Variable de entorno con la clave API. |
+| `auth.api_key` | (none) | Clave API inline (compatibilidad; menos seguro que env/file). |
+| `auth.allow_insecure_no_auth` | `false` | Permite bind no-loopback sin API key (solo redes privadas confiables). |
+| `api_key` | (none) | Campo legado (deprecated). Prefiere `auth.*`. |
 
 Flags CLI:
 
@@ -228,7 +235,7 @@ Flags CLI:
 
 ## API Key Authentication
 
-Para habilitar autenticación con clave API para el endpoint `/metrics`, agrega un campo `api_key` a tu archivo de configuración:
+Para habilitar autenticación para `/metrics`, configura una clave (recomendado: archivo o variable de entorno):
 
 ```yaml
 websocket:
@@ -238,18 +245,32 @@ http:
 reconnect:
   initial: 1s
   max: 30s
-api_key: "replace-with-a-random-secret"
+auth:
+  api_key_file: /etc/goaccess-exporter/api_key
+  # api_key_env: GOACCESS_EXPORTER_API_KEY
+  # api_key: "inline-secret"   # legado/menos seguro
+  # allow_insecure_no_auth: false
 ```
 
-Cuando se habilita, los clientes deben proporcionar la clave API mediante:
+Ejemplo de archivo de secreto:
+
+```bash
+sudo install -m 0700 -d /etc/goaccess-exporter
+printf '%s' "$(openssl rand -hex 32)" | sudo tee /etc/goaccess-exporter/api_key >/dev/null
+sudo chown root:goaccess-exporter /etc/goaccess-exporter/api_key
+sudo chmod 0640 /etc/goaccess-exporter/api_key
+```
+
+Cuando se habilita, los clientes deben proporcionar la clave mediante:
 - Encabezado HTTP (recomendado): `X-API-Key: <secret>`
 - Encabezado HTTP: `Authorization: Bearer <secret>`
 - Parámetro de consulta (compatibilidad legada, no recomendado): `?api_key=<secret>`
 
 Notas de seguridad:
 - Prefiere headers en lugar de query params: las URLs pueden filtrarse en logs, proxies o historiales.
-- Si Prometheus scrapea remotamente, protege el endpoint con red privada/firewall y/o TLS + auth en reverse proxy.
-- Si no se configura `api_key`, `/metrics` queda accesible sin autenticación (útil solo en redes confiables).
+- No uses `api_key` inline en YAML cuando sea posible; prefiere `auth.api_key_file` o `auth.api_key_env`.
+- Si Prometheus scrapea remotamente, usa red privada/firewall y además TLS + auth (reverse proxy mTLS/basic auth, o tunnel/VPN).
+- Si no se configura clave, el exporter solo debe exponerse en loopback/red confiable. Por defecto, el arranque falla si `http.listen` no es loopback y no hay auth (usa `auth.allow_insecure_no_auth: true` solo si entiendes el riesgo).
 
 ---
 
@@ -304,15 +325,28 @@ sudo tee /etc/goaccess-exporter/config.yaml >/dev/null <<'EOF'
 websocket:
   url: ws://localhost:7890
 http:
-  listen: :9105
+  listen: 127.0.0.1:9105 # cambiar a 0.0.0.0:9105 solo con auth/TLS/red privada
 reconnect:
   initial: 1s
   max: 30s
+# auth:
+#   api_key_file: /etc/goaccess-exporter/api_key
 EOF
 sudo chown -R root:goaccess-exporter /etc/goaccess-exporter
 sudo chmod 0750 /etc/goaccess-exporter
 sudo chmod 0640 /etc/goaccess-exporter/config.yaml
 ```
+
+Si Prometheus scrapea desde otra máquina:
+
+```yaml
+http:
+  listen: 0.0.0.0:9105
+auth:
+  api_key_file: /etc/goaccess-exporter/api_key
+```
+
+Y protege el puerto 9105 con firewall/security group para permitir solo el/los Prometheus autorizados (y preferiblemente TLS en reverse proxy).
 
 ### 4. Instalar el unit de systemd
 
@@ -328,8 +362,8 @@ sudo systemctl enable --now goaccess-exporter
 ```bash
 systemctl status goaccess-exporter
 journalctl -u goaccess-exporter -f          # logs JSON en vivo
-curl -s http://localhost:9105/health | jq
-curl -s http://localhost:9105/metrics | grep -c '^goaccess_'
+curl -s http://127.0.0.1:9105/health | jq
+curl -s -H 'X-API-Key: <secret>' http://127.0.0.1:9105/metrics | grep -c '^goaccess_'
 ```
 
 El unit incluye hardening completo: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `MemoryDenyWriteExecute`, sin capabilities y `SystemCallFilter=@system-service`.
@@ -348,6 +382,10 @@ scrape_configs:
     scrape_interval: 30s
     scrape_timeout: 10s
     metrics_path: /metrics
+    scheme: https # recomendado para scrape remoto; usar http solo en red privada confiable
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/goaccess_exporter.token
     static_configs:
       - targets:
           - goaccess-host.example.internal:9105
@@ -361,6 +399,7 @@ Ajustar:
 - `targets` → hostname/IP real del servidor con el exporter.
 - Labels `service` y `env` → convención propia. Se agregan a todas las series y son las que usa el dashboard de Grafana para filtrar.
 - Si configuraste `api_key`, usa un reverse proxy con TLS/auth o una configuración de scrape segura (no pongas secretos en URLs de consulta). Para acceso local, limita `http.listen` a loopback.
+- Para acceso remoto, prefiere TLS (reverse proxy) + auth. Ejemplo con header de autorización (Prometheus `authorization`):
 
 ### 2. Validar y recargar
 
