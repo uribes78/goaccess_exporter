@@ -1,0 +1,467 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Overview of HTTP traffic reported by GoAccess via the goaccess-exporter.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["goaccess", "http", "prometheus"],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": false,
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Datasource",
+        "multi": false,
+        "name": "DS_PROMETHEUS",
+        "options": [],
+        "query": "prometheus",
+        "queryValue": "",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(goaccess_requests_total, service)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Service",
+        "multi": true,
+        "name": "service",
+        "options": [],
+        "query": {
+          "query": "label_values(goaccess_requests_total, service)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "GoAccess",
+  "uid": "goaccess-overview",
+  "version": 1,
+  "weekStart": "",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total requests",
+      "description": "general.total_requests from the current GoAccess log window.",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}
+        }
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum(goaccess_requests_total{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Unique visitors",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}
+        }
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum(goaccess_unique_visitors_total{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Failed requests",
+      "description": "Malformed lines rejected by GoAccess. Non-zero values suggest log-format issues.",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 1},
+              {"color": "red", "value": 100}
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum(goaccess_failed_requests_total{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Bandwidth (log window)",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "purple", "value": null}]}
+        }
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum(goaccess_bandwidth_bytes{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Requests ingested per second (deriv of cumulative counter)",
+      "description": "deriv() of goaccess_requests_total. Reflects how fast new requests are landing in the nginx log window.",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 8},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {"mode": "palette-classic"},
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "gradientMode": "opacity",
+            "spanNulls": true,
+            "showPoints": "never",
+            "axisSoftMin": 0
+          }
+        }
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom", "calcs": ["mean", "max"]},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "deriv(sum by (service) (goaccess_requests_total{service=~\"$service\"})[5m:30s])",
+        "legendFormat": "{{service}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 6,
+      "type": "piechart",
+      "title": "Status codes",
+      "description": "Hits aggregated by HTTP status class.",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 12, "w": 8, "h": 8},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "palette-classic"}
+        }
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": ["percent"],
+        "legend": {"displayMode": "list", "placement": "right", "values": ["value"]},
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum by (group) (goaccess_status_hits{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "legendFormat": "{{group}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 7,
+      "type": "piechart",
+      "title": "Browsers",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 8, "y": 12, "w": 8, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "palette-classic"}}
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": ["percent"],
+        "legend": {"displayMode": "list", "placement": "right", "values": ["value"]},
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum by (group) (goaccess_browser_hits{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "legendFormat": "{{group}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 8,
+      "type": "piechart",
+      "title": "Operating systems",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 16, "y": 12, "w": 8, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "palette-classic"}}
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": ["percent"],
+        "legend": {"displayMode": "list", "placement": "right", "values": ["value"]},
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum by (group) (goaccess_os_hits{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "legendFormat": "{{group}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Hits by hour of day",
+      "description": "Diurnal distribution of hits across the whole log window.",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 20, "w": 24, "h": 8},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "palette-classic"},
+          "custom": {"axisPlacement": "auto", "lineWidth": 1, "fillOpacity": 80}
+        }
+      },
+      "options": {
+        "orientation": "auto",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.7,
+        "barWidth": 0.9,
+        "legend": {"displayMode": "hidden", "placement": "bottom"},
+        "tooltip": {"mode": "single"},
+        "xField": "hour"
+      },
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "sum by (hour) (goaccess_hour_hits{service=~\"$service\"})",
+        "instant": true,
+        "range": false,
+        "format": "table",
+        "legendFormat": "{{hour}}",
+        "refId": "A"
+      }],
+      "transformations": [
+        {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"Value": "hits"}}},
+        {"id": "sortBy", "options": {"fields": {}, "sort": [{"field": "hour"}]}}
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Top dynamic endpoints",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 28, "w": 12, "h": 10},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {"align": "auto", "displayMode": "auto"},
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Value"},
+            "properties": [
+              {"id": "custom.displayMode", "value": "gradient-gauge"},
+              {"id": "displayName", "value": "hits"}
+            ]
+          }
+        ]
+      },
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "topk(20, sum by (endpoint, method) (goaccess_endpoint_hits{kind=\"dynamic\", service=~\"$service\"}))",
+        "instant": true,
+        "range": false,
+        "format": "table",
+        "refId": "A"
+      }],
+      "transformations": [
+        {"id": "organize", "options": {"excludeByName": {"Time": true}}}
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Top hosts",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 12, "y": 28, "w": 12, "h": 10},
+      "fieldConfig": {
+        "defaults": {"custom": {"align": "auto"}, "unit": "short"},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Value"},
+            "properties": [
+              {"id": "custom.displayMode", "value": "gradient-gauge"},
+              {"id": "displayName", "value": "hits"}
+            ]
+          }
+        ]
+      },
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "topk(20, sum by (host) (goaccess_host_hits{service=~\"$service\"}))",
+        "instant": true,
+        "range": false,
+        "format": "table",
+        "refId": "A"
+      }],
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}}}]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Top 404 endpoints",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 0, "y": 38, "w": 12, "h": 10},
+      "fieldConfig": {
+        "defaults": {"custom": {"align": "auto"}, "unit": "short"},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Value"},
+            "properties": [
+              {"id": "custom.displayMode", "value": "gradient-gauge"},
+              {"id": "displayName", "value": "hits"}
+            ]
+          }
+        ]
+      },
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "topk(20, sum by (endpoint, method) (goaccess_endpoint_hits{kind=\"not_found\", service=~\"$service\"}))",
+        "instant": true,
+        "range": false,
+        "format": "table",
+        "refId": "A"
+      }],
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}}}]
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Top referrers",
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "gridPos": {"x": 12, "y": 38, "w": 12, "h": 10},
+      "fieldConfig": {
+        "defaults": {"custom": {"align": "auto"}, "unit": "short"},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Value"},
+            "properties": [
+              {"id": "custom.displayMode", "value": "gradient-gauge"},
+              {"id": "displayName", "value": "hits"}
+            ]
+          }
+        ]
+      },
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "expr": "topk(20, sum by (referrer) (goaccess_referrer_hits{service=~\"$service\"}))",
+        "instant": true,
+        "range": false,
+        "format": "table",
+        "refId": "A"
+      }],
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}}}]
+    }
+  ]
+}

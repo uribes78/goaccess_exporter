@@ -1,0 +1,42 @@
+# goaccess-exporter scrape job.
+#
+# Paste this block inside `scrape_configs:` in prometheus.yml, then reload:
+#   sudo systemctl reload prometheus            # if managed by systemd
+#   curl -X POST http://<prometheus>:9090/-/reload
+#
+# Notes on the defaults:
+#   * The exporter emits ~1000-1500 gauge series (top 50 rows per panel).
+#     A 30s interval keeps the /metrics payload well under Prometheus limits
+#     while still giving fresh dashboards. Drop to 15s if you want a snappier
+#     view and can afford the extra storage.
+#   * GoAccess replaces (not increments) values on each dashboard update, so a
+#     missed scrape doesn't lose data — the next scrape carries the same
+#     cumulative snapshot from the log window.
+
+scrape_configs:
+  - job_name: goaccess
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    metrics_path: /metrics
+    scheme: http
+
+    static_configs:
+      - targets:
+          # Replace with the actual host running goaccess-exporter.
+          - goaccess-host.example.internal:9105
+        labels:
+          # Free-form labels attached to every series from this target.
+          # Useful when you scrape multiple GoAccess instances (one per app).
+          service: apps-credivale
+          env: prod
+
+    # If the exporter is behind a reverse proxy that requires basic auth or
+    # TLS, uncomment and configure the relevant blocks:
+    #
+    # basic_auth:
+    #   username: prom
+    #   password_file: /etc/prometheus/goaccess.pw
+    #
+    # tls_config:
+    #   ca_file: /etc/prometheus/ca.crt
+    #   insecure_skip_verify: false

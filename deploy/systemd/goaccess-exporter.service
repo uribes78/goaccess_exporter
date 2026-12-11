@@ -1,0 +1,56 @@
+[Unit]
+Description=GoAccess to Prometheus exporter
+Documentation=https://prometheus.io/docs/instrumenting/exporters/
+# Start after the network is up. If GoAccess runs as its own systemd unit,
+# uncomment the goaccess.service reference so the exporter waits for it.
+After=network-online.target
+# After=network-online.target goaccess.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=goaccess-exporter
+Group=goaccess-exporter
+
+ExecStart=/usr/local/bin/goaccess-exporter -config /etc/goaccess-exporter/config.yaml
+
+Restart=on-failure
+RestartSec=5s
+
+# Structured JSON logs go to stderr and are picked up by journald.
+StandardOutput=journal
+StandardError=journal
+
+# ---- Security hardening ----
+# The exporter is a network client + HTTP server. It needs no filesystem
+# writes, no privileged capabilities, and only INET sockets.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+# Read-only view of the config directory (writable only via package/admin).
+ReadOnlyPaths=/etc/goaccess-exporter
+
+[Install]
+WantedBy=multi-user.target

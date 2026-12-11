@@ -1,0 +1,96 @@
+// Command exporter is the GoAccess → Prometheus bridge.
+//
+// It maintains a permanent WebSocket connection to a GoAccess dashboard,
+// caches the latest snapshot in memory, and exposes it over HTTP as
+// Prometheus metrics plus /health and /ready endpoints.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"gitlab-clz/calzzapato/goaccess-exporter/internal/cache"
+	"gitlab-clz/calzzapato/goaccess-exporter/internal/config"
+	exphttp "gitlab-clz/calzzapato/goaccess-exporter/internal/http"
+	"gitlab-clz/calzzapato/goaccess-exporter/internal/metrics"
+	"gitlab-clz/calzzapato/goaccess-exporter/internal/parser"
+	ws "gitlab-clz/calzzapato/goaccess-exporter/internal/websocket"
+)
+
+func main() {
+	cfgPath := flag.String("config", "", "path to YAML config file (optional; defaults used if empty)")
+	debug := flag.Bool("debug", false, "enable debug logging")
+	flag.Parse()
+
+	level := slog.LevelInfo
+	if *debug {
+		level = slog.LevelDebug
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		logger.Error("load config", "err", err)
+		os.Exit(1)
+	}
+	logger.Info("starting goaccess-exporter",
+		"websocket", cfg.WebSocket.URL,
+		"listen", cfg.HTTP.Listen,
+		"api_key_set", cfg.APIKey != "",
+	)
+
+	state := cache.New()
+
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(collectors.NewGoCollector())
+	registry.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	registry.MustRegister(metrics.NewCollector(state))
+
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	runner := &ws.Runner{
+		Client:  ws.New(cfg.WebSocket.URL),
+		Backoff: ws.BackoffConfig{Initial: cfg.Reconnect.Initial, Max: cfg.Reconnect.Max},
+		Logger:  logger,
+		OnMessage: func(_ context.Context, raw []byte) {
+			var payload parser.Payload
+			if err := json.Unmarshal(raw, &payload); err != nil {
+				logger.Error("decode payload", "err", err, "bytes", len(raw))
+				return
+			}
+			state.Set(payload)
+			logger.Debug("payload ingested",
+				"bytes", len(raw),
+				"requests", payload.General.TotalRequests,
+				"visitors", payload.General.UniqueVisitors,
+			)
+		},
+		OnState: func(connected bool) { state.SetConnected(connected) },
+	}
+
+	server := exphttp.NewServer(cfg.HTTP.Listen, state, registry, logger, cfg.APIKey)
+
+	done := make(chan struct{})
+	go func() {
+		runner.Run(ctx)
+		close(done)
+	}()
+
+	if err := server.Run(ctx); err != nil {
+		logger.Error("http server", "err", err)
+		cancel()
+		<-done
+		os.Exit(1)
+	}
+	<-done
+	logger.Info("shutdown complete")
+}
