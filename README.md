@@ -138,7 +138,7 @@ go mod download
 Se descargan automáticamente:
 
 - `github.com/prometheus/client_golang` — cliente Prometheus + handler HTTP.
-- `nhooyr.io/websocket` — cliente WebSocket con `context.Context`.
+- `github.com/coder/websocket` — cliente WebSocket con `context.Context`.
 - `gopkg.in/yaml.v3` — parser YAML para la config.
 
 ### Desarrollo local (macOS / Linux)
