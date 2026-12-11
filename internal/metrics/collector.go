@@ -16,9 +16,10 @@ import (
 // gauge semantics even for series that carry a _total suffix — the suffix
 // reflects "cumulative in the current log window", not counter monotonicity.
 type Collector struct {
-	state  *cache.State
-	descs  map[string]*prometheus.Desc
-	limits Limits
+	state    *cache.State
+	descs    map[string]*prometheus.Desc
+	limits   Limits
+	exporter *ExporterMetrics
 
 	emittedSeries atomic.Int64
 	droppedRows   atomic.Int64
@@ -44,6 +45,11 @@ func NewCollectorWithLimits(state *cache.State, limits Limits) *Collector {
 		descs[s.Name] = prometheus.NewDesc(s.Name, s.Help, s.Labels, nil)
 	}
 	return &Collector{state: state, descs: descs, limits: limits.withDefaults()}
+}
+
+// SetExporterMetrics attaches optional self-metrics updated during collection.
+func (c *Collector) SetExporterMetrics(m *ExporterMetrics) {
+	c.exporter = m
 }
 
 // Stats returns counters from the most recent Collect call.
@@ -95,6 +101,11 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	c.emittedSeries.Store(emitted)
 	c.droppedRows.Store(droppedRows)
 	c.droppedSeries.Store(droppedSeries)
+	if c.exporter != nil {
+		c.exporter.LastEmittedSeries.Set(float64(emitted))
+		c.exporter.LastDroppedRows.Set(float64(droppedRows))
+		c.exporter.LastDroppedSeries.Set(float64(droppedSeries))
+	}
 }
 
 type collectCtx struct {

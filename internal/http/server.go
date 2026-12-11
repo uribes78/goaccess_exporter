@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"gitlab-clz/calzzapato/goaccess-exporter/internal/cache"
+	"gitlab-clz/calzzapato/goaccess-exporter/internal/metrics"
 )
 
 // Server bundles the exporter's HTTP endpoints against a shared cache.State.
@@ -26,6 +27,7 @@ type Server struct {
 	registry  *prometheus.Registry
 	logger    *slog.Logger
 	apiKey    string
+	metrics   *metrics.ExporterMetrics
 }
 
 // NewServer wires the endpoints against a registry and a shared state.
@@ -38,6 +40,11 @@ func NewServer(listen string, state *cache.State, registry *prometheus.Registry,
 		logger:    logger,
 		apiKey:    apiKey,
 	}
+}
+
+// SetExporterMetrics attaches optional exporter self-metrics.
+func (s *Server) SetExporterMetrics(m *metrics.ExporterMetrics) {
+	s.metrics = m
 }
 
 // Handler returns the exporter's mux; useful for tests without spinning up a
@@ -69,6 +76,9 @@ func (s *Server) withAPIKey(authKey string) func(http.Handler) http.Handler {
 					s.logger.Warn("deprecated api_key query parameter used; prefer X-API-Key or Authorization: Bearer", "path", r.URL.Path, "remote_addr", r.RemoteAddr)
 				}
 				if !apiKeyMatches(provided, authKey) {
+					if s.metrics != nil {
+						s.metrics.UnauthorizedRequestsTotal.Inc()
+					}
 					s.logger.Warn("unauthorized access attempt", "path", r.URL.Path, "remote_addr", r.RemoteAddr)
 					w.Header().Set("WWW-Authenticate", "Bearer")
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)

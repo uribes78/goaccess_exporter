@@ -18,11 +18,14 @@ type BackoffConfig struct {
 // and reconnects with exponential backoff on failure. Run returns when ctx is
 // cancelled.
 type Runner struct {
-	Client    *Client
-	Backoff   BackoffConfig
-	Logger    *slog.Logger
-	OnMessage func(context.Context, []byte)
-	OnState   func(connected bool)
+	Client      *Client
+	Backoff     BackoffConfig
+	Logger      *slog.Logger
+	OnMessage   func(context.Context, []byte)
+	OnState     func(connected bool)
+	OnConnect   func()
+	OnError     func(error)
+	OnReconnect func()
 }
 
 // Run blocks until ctx is done, cycling through connect → read → backoff.
@@ -38,12 +41,18 @@ func (r *Runner) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if err != nil && r.OnError != nil {
+			r.OnError(err)
+		}
 		if received {
 			// A healthy session collapsed after doing real work; reset the
 			// backoff so the next reconnect is fast.
 			delay = initial
 		}
 		r.log().Warn("websocket session ended, will reconnect", "err", err, "in", delay)
+		if r.OnReconnect != nil {
+			r.OnReconnect()
+		}
 
 		select {
 		case <-ctx.Done():
@@ -63,6 +72,9 @@ func (r *Runner) session(ctx context.Context) (bool, error) {
 
 	r.setState(true)
 	defer r.setState(false)
+	if r.OnConnect != nil {
+		r.OnConnect()
+	}
 	r.log().Info("websocket connected", "url", r.Client.URL)
 
 	var received bool
