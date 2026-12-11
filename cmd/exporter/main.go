@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -41,10 +42,40 @@ func main() {
 		logger.Error("load config", "err", err)
 		os.Exit(1)
 	}
+	apiKey, err := cfg.ResolveAPIKey()
+	if err != nil {
+		logger.Error("resolve api key", "err", err)
+		os.Exit(1)
+	}
+	for _, w := range config.ConfigFileWarnings(*cfgPath, apiKey != "") {
+		logger.Warn("config security warning", "warning", w)
+	}
+	for _, w := range config.SecretFileWarnings(cfg.Auth.APIKeyFile) {
+		logger.Warn("config security warning", "warning", w)
+	}
+	loopback, err := cfg.ListenIsLoopback()
+	if err != nil {
+		logger.Error("validate listen address", "err", err)
+		os.Exit(1)
+	}
+	if !loopback && apiKey == "" && !cfg.Auth.AllowInsecureNoAuth {
+		logger.Error("refusing to bind non-loopback listen address without API key; set auth.api_key/_env/_file or auth.allow_insecure_no_auth=true for trusted private networks")
+		os.Exit(1)
+	}
+	if !loopback && apiKey == "" && cfg.Auth.AllowInsecureNoAuth {
+		logger.Warn("binding non-loopback listen address without API key (allow_insecure_no_auth=true); /metrics and operational endpoints are exposed")
+	}
+	if cfg.APIKey != "" {
+		logger.Warn("config field api_key is deprecated; use auth.api_key, auth.api_key_env, or auth.api_key_file")
+	}
+	if strings.TrimSpace(cfg.Auth.APIKey) != "" {
+		logger.Warn("config field auth.api_key stores a secret inline; prefer auth.api_key_env or auth.api_key_file")
+	}
 	logger.Info("starting goaccess-exporter",
 		"websocket", cfg.WebSocket.URL,
 		"listen", cfg.HTTP.Listen,
-		"api_key_set", cfg.APIKey != "",
+		"listen_loopback", loopback,
+		"api_key_set", apiKey != "",
 	)
 
 	state := cache.New()
@@ -77,7 +108,7 @@ func main() {
 		OnState: func(connected bool) { state.SetConnected(connected) },
 	}
 
-	server := exphttp.NewServer(cfg.HTTP.Listen, state, registry, logger, cfg.APIKey)
+	server := exphttp.NewServer(cfg.HTTP.Listen, state, registry, logger, apiKey)
 
 	done := make(chan struct{})
 	go func() {

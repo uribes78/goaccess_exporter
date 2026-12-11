@@ -18,7 +18,12 @@ scrape_configs:
     scrape_interval: 30s
     scrape_timeout: 10s
     metrics_path: /metrics
-    scheme: http
+    scheme: https # prefer TLS for remote scraping; use http only on trusted private networks
+
+    # Exporter supports Authorization: Bearer <token> (or X-API-Key via reverse proxy).
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/goaccess_exporter.token
 
     static_configs:
       - targets:
@@ -31,7 +36,7 @@ scrape_configs:
           env: prod
 
     # If the exporter is behind a reverse proxy that requires basic auth or
-    # TLS, uncomment and configure the relevant blocks:
+    # mTLS, configure the relevant blocks:
     #
     # basic_auth:
     #   username: prom
@@ -39,4 +44,6 @@ scrape_configs:
     #
     # tls_config:
     #   ca_file: /etc/prometheus/ca.crt
+    #   cert_file: /etc/prometheus/prom-client.crt
+    #   key_file: /etc/prometheus/prom-client.key
     #   insecure_skip_verify: false

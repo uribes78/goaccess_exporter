@@ -45,12 +45,16 @@ Main risks: exposed HTTP surface, weak/optional auth, plaintext transport for re
 
 **Goal:** make secure deployment the default.
 
-- [ ] Evaluate changing default listen from `:9105` to `127.0.0.1:9105` (document migration impact).
-- [ ] Warn or fail when listening on non-loopback address without API key/auth protection (configurable).
-- [ ] Add optional API key source from environment variable/file (avoid plaintext YAML secrets).
-- [ ] Add Unix config-file permission check/warning (e.g. warn if group/world-readable when API key is set).
-- [ ] Document TLS/reverse-proxy patterns (mTLS/basic auth) for remote Prometheus scraping.
-- [ ] Document `wss://` usage for non-local GoAccess endpoints.
+- [x] Change default listen from `:9105` to `127.0.0.1:9105` (document migration impact).
+- [x] Fail startup on non-loopback listen without API key unless `auth.allow_insecure_no_auth=true` is explicitly set.
+- [x] Add optional API key source from environment variable/file (`auth.api_key_env`, `auth.api_key_file`) with precedence over inline/legacy key.
+- [x] Add Unix config/secret file permission warnings (group/world-readable).
+- [x] Document TLS/reverse-proxy patterns (mTLS/basic auth / Prometheus authorization) for remote Prometheus scraping.
+- [x] Document `wss://` usage for non-local GoAccess endpoints.
+
+**Notes / follow-ups:**
+- `api_key` (legacy) and inline `auth.api_key` are still accepted for compatibility but discouraged.
+- Default bind is now loopback-only; remote scraping requires explicit bind + auth/TLS/network controls.
 
 ---
 
