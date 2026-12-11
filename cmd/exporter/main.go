@@ -80,10 +80,17 @@ func main() {
 
 	state := cache.New()
 
+	collector := metrics.NewCollectorWithLimits(state, metrics.Limits{
+		MaxRowsPerPanel:  cfg.Limits.MaxRowsPerPanel,
+		MaxItemsPerGroup: cfg.Limits.MaxItemsPerGroup,
+		MaxLabelValueLen: cfg.Limits.MaxLabelValueLen,
+		MaxTotalSeries:   cfg.Limits.MaxTotalSeries,
+	})
+
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(collectors.NewGoCollector())
 	registry.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	registry.MustRegister(metrics.NewCollector(state))
+	registry.MustRegister(collector)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

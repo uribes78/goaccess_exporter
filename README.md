@@ -218,6 +218,10 @@ auth:
 | `http.listen` | `127.0.0.1:9105` | Dirección de escucha HTTP. Default seguro (loopback). Para scrape remoto usa una IP específica/`0.0.0.0:9105` y habilita auth/TLS. |
 | `reconnect.initial` | `1s` | Delay inicial tras una desconexión. |
 | `reconnect.max` | `30s` | Cap del backoff exponencial. |
+| `limits.max_rows_per_panel` | `100` | Máximo de filas por panel exportadas como métricas (defensa contra cardinalidad alta). |
+| `limits.max_items_per_group` | `100` | Máximo de items por grupo (OS/browsers/status) exportados. |
+| `limits.max_label_value_len` | `256` | Longitud máxima de valores de label; valores más largos se truncan con hash. |
+| `limits.max_total_series` | `5000` | Tope global de series emitidas por scrape. |
 | `auth.api_key_file` | (none) | Archivo con la clave API (recomendado). |
 | `auth.api_key_env` | (none) | Variable de entorno con la clave API. |
 | `auth.api_key` | (none) | Clave API inline (compatibilidad; menos seguro que env/file). |
